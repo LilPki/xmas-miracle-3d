@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#040814" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="description" content="掌心圣诞 · A Little Miracle — 零权限 WebGL 3D 圣诞树、雷鸟 AR 真立体全息与 15s 爆款出片导演" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 28,28 4,28' fill='%2325a56a'/%3E%3Ccircle cx='16' cy='5' r='3' fill='%23ffd86b'/%3E%3C/svg%3E" />
+    <title>掌心圣诞 · A Little Miracle</title>
+    <script type="module" crossorigin src="./assets/index-R1vq7MpA.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DzrDYDkA.css">
+  </head>
+  <body>
+    <div id="canvas-root" aria-label="Interactive 3D Christmas Tree"></div>
+
+    <!-- Subtle top header -->
+    <header id="hud-header" class="hud-layer">
+      <div class="eyebrow">MERRY CHRISTMAS · 2026.12.25</div>
+      <h1 id="hero-title">掌心圣诞 · 一点微光</h1>
+      <p id="personal-banner" class="personal-banner hidden"></p>
+    </header>
+
+    <!-- RayNeo AR Control Strip (plain human labels, zero confusing jargon) -->
+    <div id="rayneo-bar" class="rayneo-bar hidden">
+      <span id="imu-badge" class="imu-badge fallback">等待雷鸟眼镜陀螺仪…</span>
+      <button id="btn-rayneo-2d" class="pill-mini active" type="button">AR 透视（单画面 · 拍视频用）</button>
+      <button id="btn-rayneo-sbs" class="pill-mini" type="button">双眼 3D 立体（自己戴着看）</button>
+      <button id="btn-rayneo-fullscreen" class="pill-mini" type="button">全屏 [F]</button>
+      <button id="btn-rayneo-recenter" class="pill-mini" type="button">视线回中 [H]</button>
+      <button id="btn-rayneo-hide" class="pill-mini" type="button">隐藏按钮 [P]</button>
+    </div>
+
+    <!-- Hardware 3D Mode Guide Modal (prevents seeing "two trees" when glasses are still in 1920x1080 2D mode!) -->
+    <div id="sbs-guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glass-card wish-card">
+        <button id="btn-sbs-guide-close" class="modal-x" type="button" aria-label="关闭">×</button>
+        <div class="wish-badge">检测到眼镜当前仍是 1920×1080 普通 2D 模式</div>
+        <h2 class="sbs-guide-title">还差一步硬件切换，否则会看到并排两棵树</h2>
+        <p class="sbs-guide-copy">
+          1. <strong>先退掉顶栏的 RayDesk 三联屏</strong>（避免抢占眼镜画面）；<br />
+          2. <strong>同时长按雷鸟左右镜腿按键 2 秒</strong>（右镜腿「亮度+」+ 左镜腿「音量+」或「音量-」），眼镜闪黑一下切到 <strong>3840×1080 硬件 3D 模式</strong>后，本页会自动合成为<strong>一棵浮在眼前的立体树</strong>；<br />
+          3. <strong>务必点下方「全屏」</strong>（去掉浏览器顶部地址栏，左右眼中心才能严丝合缝重合）。
+        </p>
+        <div class="wish-actions">
+          <button id="btn-sbs-fullscreen-wait" class="primary-btn" type="button">先全屏 · 等我长按镜腿自动进 3D</button>
+          <button id="btn-sbs-force" class="ghost-btn" type="button">强制开启左右分屏预览</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mirrored Stereo-Safe Micro-HUD strictly inside Left [0..1920) & Right [1920..3840) eyes (0 pixels cross x=1920!) -->
+    <div id="sbs-hud-left" class="sbs-eye-hud sbs-left hidden" aria-label="Left eye AR controls">
+      <span class="sbs-tag">双眼 3D 立体</span>
+      <button data-sbs-action="fullscreen" class="sbs-pill" type="button">全屏 [F]</button>
+      <button data-sbs-action="recenter" class="sbs-pill" type="button">回中 [H]</button>
+      <button data-sbs-action="to2d" class="sbs-pill" type="button">退回单画面 AR</button>
+      <button data-sbs-action="exit" class="sbs-pill" type="button">退出</button>
+    </div>
+    <div id="sbs-hud-right" class="sbs-eye-hud sbs-right hidden" aria-label="Right eye AR controls">
+      <span class="sbs-tag">双眼 3D 立体</span>
+      <button data-sbs-action="fullscreen" class="sbs-pill" type="button">全屏 [F]</button>
+      <button data-sbs-action="recenter" class="sbs-pill" type="button">回中 [H]</button>
+      <button data-sbs-action="to2d" class="sbs-pill" type="button">退回单画面 AR</button>
+      <button data-sbs-action="exit" class="sbs-pill" type="button">退出</button>
+    </div>
+
+    <!-- Minimal floating restore pill when pure hologram hides chrome -->
+    <button id="btn-restore-chrome" class="restore-pill hidden" type="button">显示控制</button>
+
+    <!-- Compact breathing Hold-to-Charge prompt sitting cleanly BELOW gift boxes -->
+    <div id="charge-prompt" class="charge-prompt">
+      <svg class="charge-ring" viewBox="0 0 44 44" aria-hidden="true">
+        <circle class="ring-track" cx="22" cy="22" r="18" />
+        <circle id="ring-progress" class="ring-progress" cx="22" cy="22" r="18" />
+      </svg>
+      <div class="prompt-copy">
+        <span id="prompt-main">长按屏幕 · 汇聚星光点亮圣诞树</span>
+        <span id="prompt-sub">轻滑拨转松枝与雪风 · 轻点发光球摘心愿</span>
+      </div>
+    </div>
+
+    <!-- Director live caption & cancel bar -->
+    <div id="director-hud" class="director-hud hidden">
+      <div id="director-caption" class="director-caption">暗夜初雪 · 静候微光</div>
+      <div id="director-ending-card" class="director-ending-card hidden">
+        <div class="ending-to" id="ending-to">致 此刻抬头的你</div>
+        <div class="ending-msg" id="ending-msg">愿你今夜被温柔与星光拥抱，圣诞快乐。</div>
+        <div class="ending-from" id="ending-from">—— 掌心圣诞 · 2026.12.25</div>
+      </div>
+      <div class="director-controls">
+        <span id="director-timer" class="director-timer">00.0 / 15.0s</span>
+        <button id="btn-director-stop" class="pill-mini" type="button">退出导演模式</button>
+      </div>
+    </div>
+
+    <!-- Bottom glass action dock (crisp inline monochrome/champagne-gold SVG icons, 0 emoji inconsistency!) -->
+    <nav id="hud-dock" class="hud-dock" aria-label="Primary Controls">
+      <button id="btn-gift" class="dock-btn accent" type="button">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8m-2-4h20v4H2V8Zm10 0v14M12 8c-1.5 0-4-1.2-4-3a2 2 0 0 1 4 0m0 3c1.5 0 4-1.2 4-3a2 2 0 0 0-4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="lbl-full">送一棵</span><span class="lbl-short">送一棵</span>
+      </button>
+      <button id="btn-reignite" class="dock-btn" type="button">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M3 12h3m12 0h3M4.9 19.1 7 17m10-10 2.1-2.1M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span id="reignite-label" class="lbl-full">一键点亮</span>
+      </button>
+      <button id="btn-rayneo" class="dock-btn" type="button">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5c0-1.4 1.1-2.5 2.5-2.5h13c1.4 0 2.5 1.1 2.5 2.5v1.6c0 1.8-1.5 3.4-3.3 3.4h-2.1c-1.2 0-2.3-.7-2.8-1.8l-.2-.4a.7.7 0 0 0-1.2 0l-.2.4c-.5 1.1-1.6 1.8-2.8 1.8H6.3C4.5 16.5 3 14.9 3 13.1v-1.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.8" cy="12.6" r="1.4" fill="currentColor" opacity="0.85"/><circle cx="16.2" cy="12.6" r="1.4" fill="currentColor" opacity="0.85"/></svg>
+        <span class="lbl-full">雷鸟 AR</span><span class="lbl-short">AR</span>
+      </button>
+      <button id="btn-director" class="dock-btn" type="button">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 10 5-2.6v9.2L16 14v-4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span class="lbl-full">15s 宣传片</span><span class="lbl-short">15s</span>
+      </button>
+      <button id="btn-mute" class="dock-btn icon" type="button" aria-label="切换声音">
+        <svg id="ico-sound-on" class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19V5Zm4.5 3.5a5 5 0 0 1 0 7m2.8-9.8a8.8 8.8 0 0 1 0 12.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg id="ico-sound-off" class="btn-ico hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19V5Zm5.5 4.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+
+    <!-- Brand Signature (Choice A3) cleanly above iOS home indicator -->
+    <a
+      id="brand-mark"
+      class="brand-mark"
+      href="https://github.com/LilPki"
+      target="_blank"
+      rel="noopener noreferrer"
+    >Crafted by LilPki · 民航AI工程师</a>
+
+    <!-- Wish Ornament Frosted-Glass Card Modal -->
+    <div id="wish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glass-card wish-card">
+        <button id="btn-wish-close" class="modal-x" type="button" aria-label="关闭">×</button>
+        <div id="wish-badge" class="wish-badge">香槟金珀</div>
+        <h2 id="wish-title">初雪许愿球</h2>
+        <div id="wish-to" class="wish-to">致 此刻抬头的你</div>
+        <p id="wish-message" class="wish-message"></p>
+        <div id="wish-from" class="wish-from">—— 掌心圣诞</div>
+        <div class="wish-actions">
+          <button id="btn-wish-share-cta" class="primary-btn" type="button">我也要送一棵专属树</button>
+          <button id="btn-wish-ok" class="ghost-btn" type="button">收下这份心愿</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gift Builder & 1080x1920 Poster Generator Modal -->
+    <div id="gift-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glass-card gift-card">
+        <button id="btn-gift-close" class="modal-x" type="button" aria-label="关闭">×</button>
+        <h2>送一棵专属圣诞树</h2>
+        <p class="modal-sub">零后端加密在链接与二维码里 · 对方打开时黑夜独亮，只有 TA 能亲手点亮</p>
+
+        <form id="gift-form" class="gift-form">
+          <label>
+            <span>收件人昵称</span>
+            <input id="input-to" type="text" maxlength="24" placeholder="例如：小星星 / 阿杰 / 老妈" required />
+          </label>
+          <label>
+            <span>你的祝福语</span>
+            <textarea
+              id="input-msg"
+              rows="3"
+              maxlength="180"
+              placeholder="写一句今年最想送给 TA 的话…"
+              required
+            ></textarea>
+          </label>
+          <label>
+            <span>落款署名</span>
+            <input id="input-from" type="text" maxlength="24" placeholder="例如：LilPki" required />
+          </label>
+
+          <div class="gift-actions">
+            <button id="btn-gen-link" class="primary-btn" type="submit">生成专属链接与 9:16 海报</button>
+          </div>
+        </form>
+
+        <div id="share-result" class="share-result hidden">
+          <div class="share-url-row">
+            <input id="share-url-input" type="text" readonly />
+            <button id="btn-copy-url" class="pill-mini active" type="button">复制链接</button>
+          </div>
+          <div class="poster-preview-wrap">
+            <img id="poster-preview-img" alt="9:16 圣诞祝福海报预览" />
+          </div>
+          <div class="gift-actions">
+            <a id="btn-download-poster" class="primary-btn" download="掌心圣诞-2026-专属海报.png">下载 1080×1920 高清海报</a>
+          </div>
+          <div id="copy-toast" class="copy-toast hidden">已复制专属链接，快去微信发给 TA 吧</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 15s Director Launcher Modal -->
+    <div id="director-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glass-card director-launch-card">
+        <button id="btn-director-close" class="modal-x" type="button" aria-label="关闭">×</button>
+        <h2>15s 爆款出片导演模式</h2>
+        <p class="modal-sub">0-3s 暗夜初雪特写 → 3-7s 金尘蓄力 → 7-11s 螺旋冲顶拉远 → 11-15s 金卡定格</p>
+        <div class="aspect-group">
+          <button id="btn-aspect-916" class="pill-mini active" type="button">9:16 竖屏爆款</button>
+          <button id="btn-aspect-169" class="pill-mini" type="button">16:9 横屏电影</button>
+        </div>
+        <div class="director-launch-actions">
+          <button id="btn-director-play" class="primary-btn" type="button">纯净预览播放</button>
+          <button id="btn-director-record" class="ghost-btn" type="button">播放并导出 1080p 视频 (含配乐)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast hidden"></div>
+
+  </body>
+</html>

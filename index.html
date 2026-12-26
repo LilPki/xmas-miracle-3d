@@ -6,13 +6,14 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
+    <meta name="application-version" content="4.5" />
     <meta name="theme-color" content="#040814" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="description" content="掌心圣诞 · A Little Miracle — 零权限 WebGL 3D 圣诞树、雷鸟 AR 真立体全息与 15s 爆款出片导演" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 28,28 4,28' fill='%2325a56a'/%3E%3Ccircle cx='16' cy='5' r='3' fill='%23ffd86b'/%3E%3C/svg%3E" />
     <title>掌心圣诞 · A Little Miracle</title>
-    <script type="module" crossorigin src="./assets/index-R1vq7MpA.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DzrDYDkA.css">
+    <script type="module" crossorigin src="./assets/index-CcRV5DMS.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DaWKdb5g.css">
   </head>
   <body>
     <div id="canvas-root" aria-label="Interactive 3D Christmas Tree"></div>
@@ -29,6 +30,7 @@
       <span id="imu-badge" class="imu-badge fallback">等待雷鸟眼镜陀螺仪…</span>
       <button id="btn-rayneo-2d" class="pill-mini active" type="button">AR 透视（单画面 · 拍视频用）</button>
       <button id="btn-rayneo-sbs" class="pill-mini" type="button">双眼 3D 立体（自己戴着看）</button>
+      <button id="btn-rayneo-depth" class="pill-mini" type="button" title="快捷键 [ / ] 实时微调瞳距视差强度">景深 · 标准</button>
       <button id="btn-rayneo-fullscreen" class="pill-mini" type="button">全屏 [F]</button>
       <button id="btn-rayneo-recenter" class="pill-mini" type="button">视线回中 [H]</button>
       <button id="btn-rayneo-hide" class="pill-mini" type="button">隐藏按钮 [P]</button>
@@ -38,16 +40,17 @@
     <div id="sbs-guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="glass-card wish-card">
         <button id="btn-sbs-guide-close" class="modal-x" type="button" aria-label="关闭">×</button>
-        <div class="wish-badge">检测到眼镜当前仍是 1920×1080 普通 2D 模式</div>
-        <h2 class="sbs-guide-title">还差一步硬件切换，否则会看到并排两棵树</h2>
+        <div class="wish-badge">当前窗口 <span id="sbs-size">1920×1080</span> · 单画面</div>
+        <h2 class="sbs-guide-title">先把眼镜切到双眼 3D</h2>
         <p class="sbs-guide-copy">
-          1. <strong>先退掉顶栏的 RayDesk 三联屏</strong>（避免抢占眼镜画面）；<br />
-          2. <strong>同时长按雷鸟左右镜腿按键 2 秒</strong>（右镜腿「亮度+」+ 左镜腿「音量+」或「音量-」），眼镜闪黑一下切到 <strong>3840×1080 硬件 3D 模式</strong>后，本页会自动合成为<strong>一棵浮在眼前的立体树</strong>；<br />
-          3. <strong>务必点下方「全屏」</strong>（去掉浏览器顶部地址栏，左右眼中心才能严丝合缝重合）。
+          眼镜还在 <strong>1920×1080</strong> 时，左右分屏会让你看见两棵树。
+          <br />1. 退出多屏模式，把这个窗口移到眼镜屏幕上，点下方的全屏按钮。
+          <br />2. 用眼镜的 3D 模式键切到 <strong>3840×1080</strong>。网页检测到宽屏后会自动切换。
+          <br />3. 两眼合成一棵树后，点「景深」切换柔和、标准、出屏震撼。
         </p>
         <div class="wish-actions">
-          <button id="btn-sbs-fullscreen-wait" class="primary-btn" type="button">先全屏 · 等我长按镜腿自动进 3D</button>
-          <button id="btn-sbs-force" class="ghost-btn" type="button">强制开启左右分屏预览</button>
+          <button id="btn-sbs-fullscreen-wait" class="primary-btn" type="button">全屏等待 3D</button>
+          <button id="btn-sbs-force" class="ghost-btn" type="button">只预览左右分屏</button>
         </div>
       </div>
     </div>
@@ -55,6 +58,7 @@
     <!-- Mirrored Stereo-Safe Micro-HUD strictly inside Left [0..1920) & Right [1920..3840) eyes (0 pixels cross x=1920!) -->
     <div id="sbs-hud-left" class="sbs-eye-hud sbs-left hidden" aria-label="Left eye AR controls">
       <span class="sbs-tag">双眼 3D 立体</span>
+      <button data-sbs-action="depth" class="sbs-pill sbs-depth-pill" type="button">景深 · 标准</button>
       <button data-sbs-action="fullscreen" class="sbs-pill" type="button">全屏 [F]</button>
       <button data-sbs-action="recenter" class="sbs-pill" type="button">回中 [H]</button>
       <button data-sbs-action="to2d" class="sbs-pill" type="button">退回单画面 AR</button>
@@ -62,6 +66,7 @@
     </div>
     <div id="sbs-hud-right" class="sbs-eye-hud sbs-right hidden" aria-label="Right eye AR controls">
       <span class="sbs-tag">双眼 3D 立体</span>
+      <button data-sbs-action="depth" class="sbs-pill sbs-depth-pill" type="button">景深 · 标准</button>
       <button data-sbs-action="fullscreen" class="sbs-pill" type="button">全屏 [F]</button>
       <button data-sbs-action="recenter" class="sbs-pill" type="button">回中 [H]</button>
       <button data-sbs-action="to2d" class="sbs-pill" type="button">退回单画面 AR</button>
@@ -79,7 +84,7 @@
       </svg>
       <div class="prompt-copy">
         <span id="prompt-main">长按屏幕 · 汇聚星光点亮圣诞树</span>
-        <span id="prompt-sub">轻滑拨转松枝与雪风 · 轻点发光球摘心愿</span>
+        <span id="prompt-sub">上下拖动换视角 · 双指或滚轮推拉 · 点彩球拆心愿</span>
       </div>
     </div>
 
@@ -89,7 +94,7 @@
       <div id="director-ending-card" class="director-ending-card hidden">
         <div class="ending-to" id="ending-to">致 此刻抬头的你</div>
         <div class="ending-msg" id="ending-msg">愿你今夜被温柔与星光拥抱，圣诞快乐。</div>
-        <div class="ending-from" id="ending-from">—— 掌心圣诞 · 2026.12.25</div>
+        <div class="ending-from" id="ending-from">—— 民航AI工程师</div>
       </div>
       <div class="director-controls">
         <span id="director-timer" class="director-timer">00.0 / 15.0s</span>
@@ -122,13 +127,7 @@
     </nav>
 
     <!-- Brand Signature (Choice A3) cleanly above iOS home indicator -->
-    <a
-      id="brand-mark"
-      class="brand-mark"
-      href="https://github.com/LilPki"
-      target="_blank"
-      rel="noopener noreferrer"
-    >Crafted by LilPki · 民航AI工程师</a>
+    <span id="brand-mark" class="brand-mark">民航AI工程师</span>
 
     <!-- Wish Ornament Frosted-Glass Card Modal -->
     <div id="wish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -138,7 +137,7 @@
         <h2 id="wish-title">初雪许愿球</h2>
         <div id="wish-to" class="wish-to">致 此刻抬头的你</div>
         <p id="wish-message" class="wish-message"></p>
-        <div id="wish-from" class="wish-from">—— 掌心圣诞</div>
+        <div id="wish-from" class="wish-from">—— 民航AI工程师</div>
         <div class="wish-actions">
           <button id="btn-wish-share-cta" class="primary-btn" type="button">我也要送一棵专属树</button>
           <button id="btn-wish-ok" class="ghost-btn" type="button">收下这份心愿</button>
@@ -151,7 +150,7 @@
       <div class="glass-card gift-card">
         <button id="btn-gift-close" class="modal-x" type="button" aria-label="关闭">×</button>
         <h2>送一棵专属圣诞树</h2>
-        <p class="modal-sub">零后端加密在链接与二维码里 · 对方打开时黑夜独亮，只有 TA 能亲手点亮</p>
+        <p class="modal-sub">祝福写在链接和二维码里，拿到链接的人都能读到。请用昵称，别填写隐私信息。</p>
 
         <form id="gift-form" class="gift-form">
           <label>
@@ -170,7 +169,7 @@
           </label>
           <label>
             <span>落款署名</span>
-            <input id="input-from" type="text" maxlength="24" placeholder="例如：LilPki" required />
+            <input id="input-from" type="text" maxlength="24" placeholder="例如：小雪" required />
           </label>
 
           <div class="gift-actions">
